@@ -103,6 +103,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+wikienv/
 
 # Spyder project settings
 .spyderproject

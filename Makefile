@@ -32,16 +32,16 @@ venv:
 
 install: check-venv
 	@echo "Installing dependencies..."
-	pip install -q --upgrade pip setuptools wheel
-	pip install -q -r requirements.txt
+	$(PIP) install -q --upgrade pip setuptools wheel
+	$(PIP) install -q -r requirements.txt
 	@echo "Dependencies installed"
 
-dev: install
+dev: venv install
 	@echo "Development environment ready!"
 	@echo "Activate with: source $(VENV_DIR)/bin/activate"
 
 act:
-	@bash -c "source $(VENV_DIR)/bin/activate && bash"
+	@echo "Run: source $(VENV_DIR)/bin/activate"
 
 clean:
 	@echo "Cleaning up..."
@@ -54,12 +54,12 @@ clean:
 
 test: check-venv
 	@echo "Running tests..."
-	python -m pytest
+	$(PYTHON_VENV) -m pytest
 
 lint: check-venv
 	@echo "Running linting checks..."
-	python -m pylint search_wiki_article.py
+	$(PYTHON_VENV) -m pylint *.py
 
 format: check-venv
 	@echo "Formatting code..."
-	python -m black search_wiki_article.py
+	$(PYTHON_VENV) -m black *.py

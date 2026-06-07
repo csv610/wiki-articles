@@ -19,8 +19,8 @@ A Python tool to fetch and display Wikipedia articles with support for multiple 
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/wikiartcles.git
-cd wikiartcles
+git clone https://github.com/yourusername/wikiarticles.git
+cd wikiarticles
 ```
 
 2. Install dependencies:

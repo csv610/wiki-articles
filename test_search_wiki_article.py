@@ -5,9 +5,10 @@ Tests cover the Config and WikiArticles classes using mocking
 to avoid external Wikipedia API calls.
 """
 
+from unittest.mock import Mock, patch
 import pytest
-from unittest.mock import Mock, patch, MagicMock
-from search_wiki_article import Config, WikiArticles
+import requests
+from search_wiki_article import Config, WikiArticles, main
 
 
 class TestConfig:
@@ -68,9 +69,9 @@ class TestWikiArticlesInit:
     def test_wiki_articles_user_agent(self, mock_wikipedia):
         """Test WikiArticles sets correct user agent."""
         wiki = WikiArticles()
-        assert wiki.USER_AGENT == 'MyApp/1.0 (your@email.com)'
+        assert wiki.USER_AGENT == 'WikiArticles/1.0 (https://github.com/yourusername/wikiarticles)'
         mock_wikipedia.assert_called_with(
-            user_agent='MyApp/1.0 (your@email.com)',
+            user_agent='WikiArticles/1.0 (https://github.com/yourusername/wikiarticles)',
             language='en'
         )
 
@@ -88,7 +89,8 @@ class TestGetFullArticle:
         mock_page.fullurl = "https://en.wikipedia.org/wiki/Python"
         mock_page.summary = "Python is a programming language."
         mock_page.text = "Python is a high-level programming language..."
-        mock_page.categories = {'Category:Programming languages': Mock(title='Category:Programming languages')}
+        mock_cat = Mock(title='Category:Programming languages')
+        mock_page.categories = {'Category:Programming languages': mock_cat}
         mock_page.links = {'Java': Mock(), 'C++': Mock(), 'Ruby': Mock()}
         mock_page.sections = [Mock(title='Overview'), Mock(title='History')]
 
@@ -352,6 +354,160 @@ class TestSetLanguage:
 
         calls = mock_wikipedia.call_args_list
         assert len(calls) == 4  # Initial + 3 set_language calls
+
+
+class TestGetLinksEdgeCases:
+    """Test suite for get_links edge cases."""
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    def test_get_links_empty_links(self, mock_wikipedia):
+        """Test get_links with article that has no links."""
+        mock_page = Mock()
+        mock_page.exists.return_value = True
+        mock_page.title = "Orphan"
+        mock_page.links = {}
+
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.return_value = mock_page
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        wiki = WikiArticles()
+        result = wiki.get_links("Orphan")
+
+        assert result['links'] == []
+        assert result['total_links'] == 0
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    def test_get_links_limit_zero(self, mock_wikipedia):
+        """Test get_links with limit=0 returns no links."""
+        mock_page = Mock()
+        mock_page.exists.return_value = True
+        mock_page.title = "Test"
+        mock_page.links = {'Link1': Mock(), 'Link2': Mock()}
+
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.return_value = mock_page
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        wiki = WikiArticles()
+        result = wiki.get_links("Test", limit=0)
+
+        assert result['links'] == []
+        assert result['total_links'] == 2
+
+
+class TestNetworkErrors:
+    """Test suite for network error handling."""
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    def test_get_full_article_network_error(self, mock_wikipedia):
+        """Test get_full_article handles network errors gracefully."""
+        exc = requests.exceptions.ConnectionError("Connection refused")
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.side_effect = exc
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        wiki = WikiArticles()
+        result = wiki.get_full_article("Python")
+
+        assert 'error' in result
+        assert "does not exist" in result['error']
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    def test_get_summary_network_error(self, mock_wikipedia):
+        """Test get_summary handles network errors gracefully."""
+        exc = requests.exceptions.Timeout("Request timed out")
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.side_effect = exc
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        wiki = WikiArticles()
+        result = wiki.get_summary("Python")
+
+        assert 'error' in result
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    def test_get_links_network_error(self, mock_wikipedia):
+        """Test get_links handles network errors gracefully."""
+        exc = requests.exceptions.ConnectionError("Connection refused")
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.side_effect = exc
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        wiki = WikiArticles()
+        result = wiki.get_links("Python")
+
+        assert 'error' in result
+
+
+class TestMainFunction:
+    """Test suite for the main CLI function."""
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    @patch('search_wiki_article.sys.argv', ['search_wiki_article.py', 'Python'])
+    def test_main_happy_path(self, mock_wikipedia, capsys):
+        """Test main function runs successfully with valid input."""
+        mock_page = Mock()
+        mock_page.exists.return_value = True
+        mock_page.title = "Python"
+        mock_page.fullurl = "https://en.wikipedia.org/wiki/Python"
+        mock_page.summary = "Summary"
+        mock_page.text = "Full text"
+        mock_page.categories = {}
+        mock_page.links = {}
+        mock_page.sections = []
+
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.return_value = mock_page
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        main()
+
+        captured = capsys.readouterr()
+        assert "Title: Python" in captured.out
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    @patch('search_wiki_article.sys.argv', ['search_wiki_article.py', 'NonExistent'])
+    def test_main_article_not_found(self, mock_wikipedia):
+        """Test main function handles non-existent article."""
+        mock_page = Mock()
+        mock_page.exists.return_value = False
+
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.return_value = mock_page
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        with pytest.raises(SystemExit):
+            main()
+
+    @patch('search_wiki_article.sys.argv', ['search_wiki_article.py'])
+    def test_main_no_args(self):
+        """Test main function exits with no arguments."""
+        with pytest.raises(SystemExit):
+            main()
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    @patch('search_wiki_article.sys.argv', ['search_wiki_article.py', 'Gato', 'es'])
+    def test_main_with_language(self, mock_wikipedia, capsys):
+        """Test main function with custom language argument."""
+        mock_page = Mock()
+        mock_page.exists.return_value = True
+        mock_page.title = "Gato"
+        mock_page.fullurl = "https://es.wikipedia.org/wiki/Gato"
+        mock_page.summary = "Resumen"
+        mock_page.text = "Texto completo"
+        mock_page.categories = {}
+        mock_page.links = {}
+        mock_page.sections = []
+
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.return_value = mock_page
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        main()
+
+        captured = capsys.readouterr()
+        assert "Title: Gato" in captured.out
 
 
 class TestIntegration:

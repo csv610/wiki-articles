@@ -6,14 +6,14 @@ We welcome contributions! Here's how to get started.
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/wikiartcles.git
-cd wikiartcles
+git clone https://github.com/yourusername/wikiarticles.git
+cd wikiarticles
 ```
 
 2. Create a virtual environment:
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+python -m venv wikienv
+source wikienv/bin/activate  # On Windows: wikienv\Scripts\activate
 ```
 
 3. Install dependencies:
