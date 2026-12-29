@@ -15,7 +15,7 @@ Example:
     >>> article = wiki.get_full_article("Python")
 """
 
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Callable
 import sys
 import logging
 
@@ -61,7 +61,7 @@ class WikiArticles:
     A class to interact with Wikipedia articles using the wikipediaapi library.
     """
 
-    USER_AGENT: str = 'WikiArticles/1.0 (https://github.com/yourusername/wikiarticles)'
+    USER_AGENT: str = 'WikiArticles/1.0 (https://github.com/csv610/wiki-articles)'
     DEFAULT_LINKS_LIMIT: int = 20
 
     def __init__(self, config: Optional[Config] = None) -> None:
@@ -77,18 +77,18 @@ class WikiArticles:
             language=self.config.language
         )
 
-    def _fetch_page(self, title: str) -> Optional[Any]:
-        """Fetch a page and handle network errors."""
+    def _get_page_result(
+        self, title: str, extract: Callable[[Any], Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """Load a page and extract data, reporting missing pages and request errors."""
         try:
             page = self.wiki.page(title)
-            return page
+            if not page.exists():
+                return {"error": f"Page '{title}' does not exist"}
+            return extract(page)
         except requests.exceptions.RequestException as e:
             logger.error("Network error fetching page '%s': %s", title, e)
-            return None
-
-    def _page_exists(self, page: Optional[Any]) -> bool:
-        """Check if a page was fetched successfully and exists."""
-        return page is not None and page.exists()
+            return {"error": f"Network error fetching page '{title}': {e}"}
 
     def get_full_article(self, title: str) -> Dict[str, Any]:
         """
@@ -100,22 +100,19 @@ class WikiArticles:
         Returns:
             Dictionary with full article information or error message
         """
-        page = self._fetch_page(title)
+        def extract(page: Any) -> Dict[str, Any]:
+            sections_list = page.sections if page.sections is not None else []
+            return {
+                'title': page.title,
+                'url': page.fullurl,
+                'summary': page.summary,
+                'full_text': page.text,
+                'categories': [cat.title for cat in page.categories.values()],
+                'links': list(page.links.keys())[:self.DEFAULT_LINKS_LIMIT],
+                'sections': [section.title for section in sections_list]
+            }
 
-        if not self._page_exists(page):
-            return {"error": f"Page '{title}' does not exist"}
-
-        sections_list = page.sections if page.sections is not None else []
-
-        return {
-            'title': page.title,
-            'url': page.fullurl,
-            'summary': page.summary,
-            'full_text': page.text,
-            'categories': [cat.title for cat in page.categories.values()],
-            'links': list(page.links.keys())[:self.DEFAULT_LINKS_LIMIT],
-            'sections': [section.title for section in sections_list]
-        }
+        return self._get_page_result(title, extract)
 
     def get_summary(self, title: str) -> Dict[str, Any]:
         """
@@ -127,15 +124,9 @@ class WikiArticles:
         Returns:
             Summary text or error message
         """
-        page = self._fetch_page(title)
-
-        if not self._page_exists(page):
-            return {"error": f"Page '{title}' does not exist"}
-
-        return {
-            'title': page.title,
-            'summary': page.summary
-        }
+        return self._get_page_result(
+            title, lambda page: {'title': page.title, 'summary': page.summary}
+        )
 
     def get_sections(self, title: str) -> Dict[str, Any]:
         """
@@ -147,17 +138,14 @@ class WikiArticles:
         Returns:
             List of section titles or error message
         """
-        page = self._fetch_page(title)
+        def extract(page: Any) -> Dict[str, Any]:
+            sections_list = page.sections if page.sections is not None else []
+            return {
+                'title': page.title,
+                'sections': [section.title for section in sections_list]
+            }
 
-        if not self._page_exists(page):
-            return {"error": f"Page '{title}' does not exist"}
-
-        sections_list = page.sections if page.sections is not None else []
-
-        return {
-            'title': page.title,
-            'sections': [section.title for section in sections_list]
-        }
+        return self._get_page_result(title, extract)
 
     def get_links(self, title: str, limit: Optional[int] = None) -> Dict[str, Any]:
         """
@@ -170,20 +158,17 @@ class WikiArticles:
         Returns:
             List of links or error message
         """
-        page = self._fetch_page(title)
+        def extract(page: Any) -> Dict[str, Any]:
+            all_links = list(page.links.keys())
+            total_links = len(all_links)
+            links = all_links[:limit] if limit is not None else all_links
+            return {
+                'title': page.title,
+                'links': links,
+                'total_links': total_links
+            }
 
-        if not self._page_exists(page):
-            return {"error": f"Page '{title}' does not exist"}
-
-        all_links = list(page.links.keys())
-        total_links = len(all_links)
-        links = all_links[:limit] if limit is not None else all_links
-
-        return {
-            'title': page.title,
-            'links': links,
-            'total_links': total_links
-        }
+        return self._get_page_result(title, extract)
 
     def set_language(self, language: str) -> None:
         """

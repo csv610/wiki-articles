@@ -16,7 +16,7 @@ echo "Virtual environment created at $VENV_DIR"
 
 echo "Installing dependencies..."
 "$VENV_DIR/bin/pip" install -q --upgrade pip setuptools wheel
-"$VENV_DIR/bin/pip" install -q -r requirements.txt
+"$VENV_DIR/bin/pip" install -q -r requirements-dev.txt
 echo "Dependencies installed"
 
 echo ""

@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -q --upgrade pip setuptools wheel
-          pip install -q -r requirements.txt
+          pip install -q -r requirements-dev.txt
       - name: Lint
         run: python -m pylint *.py
       - name: Test

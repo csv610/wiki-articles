@@ -69,9 +69,9 @@ class TestWikiArticlesInit:
     def test_wiki_articles_user_agent(self, mock_wikipedia):
         """Test WikiArticles sets correct user agent."""
         wiki = WikiArticles()
-        assert wiki.USER_AGENT == 'WikiArticles/1.0 (https://github.com/yourusername/wikiarticles)'
+        assert wiki.USER_AGENT == 'WikiArticles/1.0 (https://github.com/csv610/wiki-articles)'
         mock_wikipedia.assert_called_with(
-            user_agent='WikiArticles/1.0 (https://github.com/yourusername/wikiarticles)',
+            user_agent='WikiArticles/1.0 (https://github.com/csv610/wiki-articles)',
             language='en'
         )
 
@@ -411,7 +411,7 @@ class TestNetworkErrors:
         result = wiki.get_full_article("Python")
 
         assert 'error' in result
-        assert "does not exist" in result['error']
+        assert "Network error" in result['error']
 
     @patch('search_wiki_article.wikipediaapi.Wikipedia')
     def test_get_summary_network_error(self, mock_wikipedia):
@@ -425,6 +425,7 @@ class TestNetworkErrors:
         result = wiki.get_summary("Python")
 
         assert 'error' in result
+        assert "Network error" in result['error']
 
     @patch('search_wiki_article.wikipediaapi.Wikipedia')
     def test_get_links_network_error(self, mock_wikipedia):
@@ -438,6 +439,20 @@ class TestNetworkErrors:
         result = wiki.get_links("Python")
 
         assert 'error' in result
+        assert "Network error" in result['error']
+
+    @patch('search_wiki_article.wikipediaapi.Wikipedia')
+    def test_get_summary_lazy_network_error(self, mock_wikipedia):
+        """Test network errors raised while lazy page data is accessed."""
+        mock_page = Mock()
+        mock_page.exists.side_effect = requests.exceptions.Timeout("Request timed out")
+        mock_wiki_instance = Mock()
+        mock_wiki_instance.page.return_value = mock_page
+        mock_wikipedia.return_value = mock_wiki_instance
+
+        result = WikiArticles().get_summary("Python")
+
+        assert "Network error" in result['error']
 
 
 class TestMainFunction:

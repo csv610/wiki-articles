@@ -6,8 +6,8 @@ We welcome contributions! Here's how to get started.
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/wikiarticles.git
-cd wikiarticles
+git clone https://github.com/csv610/wiki-articles.git
+cd wiki-articles
 ```
 
 2. Create a virtual environment:
@@ -18,7 +18,7 @@ source wikienv/bin/activate  # On Windows: wikienv\Scripts\activate
 
 3. Install dependencies:
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ## Making Changes

@@ -33,7 +33,7 @@ venv:
 install: check-venv
 	@echo "Installing dependencies..."
 	$(PIP) install -q --upgrade pip setuptools wheel
-	$(PIP) install -q -r requirements.txt
+	$(PIP) install -q -r requirements-dev.txt
 	@echo "Dependencies installed"
 
 dev: venv install
